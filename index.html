@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEXUSS</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0d12;--panel:#121722;--line:#252d3b;--text:#e8edf5;--muted:#94a0b2;--accent:#8ca9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+.shell{max-width:960px;height:100dvh;margin:auto;display:flex;flex-direction:column;padding:20px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:4px 0 16px}
+.brand{font-size:19px;font-weight:750;letter-spacing:.16em}.status{font-size:12px;color:var(--muted)}
+#messages{flex:1;overflow:auto;padding:24px 2px;display:flex;flex-direction:column;gap:16px}
+.msg{max-width:84%;padding:13px 16px;border:1px solid var(--line);border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:#1b2944}.assistant{align-self:flex-start;background:var(--panel)}
+.composer{display:flex;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+textarea{flex:1;resize:none;min-height:52px;max-height:180px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--text);font:inherit}
+button{border:0;border-radius:12px;background:var(--accent);color:#08101f;font-weight:700;padding:0 22px;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+.hint{font-size:12px;color:var(--muted);padding-top:8px}
+@media(max-width:600px){.shell{padding:12px}.msg{max-width:94%}button{padding:0 16px}}
+</style></head>
+<body><main class="shell">
+<header><div class="brand">NEXUSS</div><div id="status" class="status">Connecting…</div></header>
+<section id="messages" aria-live="polite"><div class="msg assistant">NEXUSS initialized. Connect a model provider in the server's .env file, then tell me what you want to work on.</div></section>
+<form id="form" class="composer"><textarea id="input" placeholder="Message NEXUSS…" rows="1" required></textarea><button id="send">Send</button></form>
+<div class="hint">Local single-user starter · Conversations stored on the server</div>
+</main>
+<script>
+let conversationId=null;
+const messages=document.getElementById('messages'),input=document.getElementById('input'),send=document.getElementById('send');
+function add(text,role){const el=document.createElement('div');el.className='msg '+role;el.textContent=text;messages.appendChild(el);messages.scrollTop=messages.scrollHeight;return el}
+async function health(){try{const r=await fetch('/api/health');const d=await r.json();document.getElementById('status').textContent=d.provider_configured?'System online · '+d.configured_model:'Provider needs configuration'}catch{document.getElementById('status').textContent='Server unavailable'}}
+document.getElementById('form').addEventListener('submit',async e=>{e.preventDefault();const message=input.value.trim();if(!message)return;add(message,'user');input.value='';send.disabled=true;const pending=add('Thinking…','assistant');try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message,conversation_id:conversationId})});const d=await r.json();if(!r.ok)throw new Error(d.detail||'Request failed');conversationId=d.conversation_id;pending.textContent=d.reply}catch(err){pending.textContent='Error: '+err.message}finally{send.disabled=false;input.focus()}});
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.getElementById('form').requestSubmit()}});
+health();
+</script></body></html>
